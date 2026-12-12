@@ -96,6 +96,8 @@ set(APP_SRC
 )
 
 set(EGTB_SRC 
+	src/egtb/atomic_atbd.cpp
+	src/egtb/atomic_atbd.h
 	src/egtb/elements.cpp
 	src/egtb/elements.h
 	src/egtb/tb_reader.cpp
