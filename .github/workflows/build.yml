@@ -89,11 +89,12 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
             TAG="latest"
           fi
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/* --clobber
-            gh release edit "$TAG" --notes "Prebuilt Linux (x86-64-v3) and Windows (AVX2) binaries from commit ${GITHUB_SHA}."
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber -R "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes "Prebuilt Linux (x86-64-v3) and Windows (AVX2) binaries from commit ${GITHUB_SHA}."
           else
-            gh release create "$TAG" dist/* \
+            gh release create "$TAG" dist/* -R "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
               --title "Fairy-Stockfish Atomic .atbd ($TAG)" \
               --notes "Prebuilt Linux (x86-64-v3) and Windows (AVX2) binaries from commit ${GITHUB_SHA}."
           fi
