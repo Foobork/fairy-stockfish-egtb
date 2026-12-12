@@ -37,6 +37,7 @@
 #include "xboard.h"
 #include "syzygy/tbprobe.h"
 #include "egtb/tb_reader.h"
+#include "egtb/atomic_atbd.h"
 
 namespace Stockfish {
 
@@ -856,6 +857,42 @@ namespace {
                     MOVE_NONE, VALUE_NONE);
 
                 return value;
+            }
+        }
+        else if (   piecesCount <= TB::Cardinality
+                 && Options["UCI_Variant"] == "atomic"
+                 && atomic_tb::AtomicAtbdReader::has_tables()
+                 && pos.ep_squares() == 0
+                 && !pos.can_castle(ANY_CASTLING))
+        {
+            int8_t dtw = -128;
+            if (atomic_tb::AtomicAtbdReader::probe(pos, dtw))
+            {
+                // Force check of time on the next occasion
+                if (thisThread == Threads.main())
+                    static_cast<MainThread*>(thisThread)->callsCnt = 0;
+
+                int abs_dtw = dtw < 0 ? -int(dtw) : int(dtw);
+                if (!TB::UseRule50 || dtw == 0 || pos.rule50_count() + abs_dtw < 100)
+                {
+                    thisThread->tbHits.fetch_add(1, std::memory_order_relaxed);
+
+                    if (dtw == 0)
+                        value = VALUE_DRAW;
+                    else if (dtw > 0)
+                        value = VALUE_MATE - int(dtw) - ss->ply;
+                    else if (dtw == -1)
+                        value = -VALUE_MATE + ss->ply;
+                    else
+                        value = -VALUE_MATE - int(dtw) + ss->ply;
+
+                    Bound b = BOUND_EXACT;
+                    tte->save(posKey, value_to_tt(value, ss->ply), ss->ttPv, b,
+                              std::min(MAX_PLY - 1, depth + 6),
+                              MOVE_NONE, VALUE_NONE);
+
+                    return value;
+                }
             }
         }
         else if (TB::Cardinality && piecesCount <= TB::Cardinality

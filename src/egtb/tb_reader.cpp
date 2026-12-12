@@ -30,22 +30,26 @@ void TB_Reader::init(const string& tb_path, bool load_all)
 	{
 		auto_load = false;
 		tb_cache.clear();
-		for (const auto& entry : fs::directory_iterator(egtb_path))
+		std::error_code ec;
+		if (fs::exists(egtb_path, ec) && fs::is_directory(egtb_path, ec))
 		{
-			if (entry.is_regular_file())
+			for (const auto& entry : fs::directory_iterator(egtb_path, ec))
 			{
-				const auto& path = entry.path();
-				string extension = path.extension().generic_string();
-				if (extension == file_extension_compressed)
+				if (entry.is_regular_file(ec))
 				{
-					string tb_name = path.stem().generic_string();
-					auto tb = make_shared<TB_Reader>(tb_name);
-					if (dz_is_open(tb->dz_header)) {
-						tb_cache[tb_name] = tb;
-					}
-					else {
-						tb_cache[tb_name] = nullptr;
-						tb->error("Error loading EGTB", false);
+					const auto& path = entry.path();
+					string extension = path.extension().generic_string();
+					if (extension == file_extension_compressed)
+					{
+						string tb_name = path.stem().generic_string();
+						auto tb = make_shared<TB_Reader>(tb_name);
+						if (dz_is_open(tb->dz_header)) {
+							tb_cache[tb_name] = tb;
+						}
+						else {
+							tb_cache[tb_name] = nullptr;
+							tb->error("Error loading EGTB", false);
+						}
 					}
 				}
 			}

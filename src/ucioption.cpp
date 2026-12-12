@@ -32,6 +32,7 @@
 #include "variant.h"
 #include "syzygy/tbprobe.h"
 #include "egtb/tb_reader.h"
+#include "egtb/atomic_atbd.h"
 
 using std::string;
 
@@ -67,6 +68,7 @@ void on_tb_path(const Option& o)
 { 
 	Tablebases::init(o);
 	egtb::TB_Reader::init(o, true);
+	atomic_tb::AtomicAtbdReader::init(o);
 }
 
 

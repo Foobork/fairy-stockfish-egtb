@@ -1,0 +1,99 @@
+name: Build & Release Fairy-Stockfish EGTB
+
+on:
+  push:
+    branches: [master, main, atomic-atbd]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux:
+    name: Build Linux (x86-64-v3)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure & Build
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DARCH_FLAGS=x86-64-v3
+          cmake --build build --config Release -j"$(nproc)"
+          ls -la build/
+
+      - name: Smoke test UCI + Atomic
+        run: |
+          BIN=$(find build -maxdepth 2 -type f -executable -name 'fairySF*' | head -n 1)
+          echo "Testing binary: $BIN"
+          printf "uci\nsetoption name UCI_Variant value atomic\nisready\nposition startpos\ngo depth 8\nquit\n" | "$BIN" | tail -n 20
+          cp "$BIN" fairySF_egtb_linux_x86-64-v3
+          chmod +x fairySF_egtb_linux_x86-64-v3
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fairySF_egtb_linux_x86-64-v3
+          path: fairySF_egtb_linux_x86-64-v3
+
+  build-windows:
+    name: Build Windows (AVX2)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure & Build
+        run: |
+          cmake -B build -DARCH_FLAGS=AVX2
+          cmake --build build --config Release -j
+
+      - name: Smoke test UCI + Atomic
+        shell: pwsh
+        run: |
+          $bin = (Get-ChildItem -Path build -Recurse -Filter "fairySF*.exe" | Select-Object -First 1).FullName
+          Write-Host "Testing binary: $bin"
+          "uci`nsetoption name UCI_Variant value atomic`nisready`nposition startpos`ngo depth 8`nquit`n" | & $bin | Select-Object -Last 20
+          Copy-Item $bin .\fairySF_egtb_avx2.exe
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fairySF_egtb_avx2.exe
+          path: fairySF_egtb_avx2.exe
+
+  release:
+    name: Publish Latest Release
+    needs: [build-linux, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Linux artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: fairySF_egtb_linux_x86-64-v3
+          path: dist
+
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: fairySF_egtb_avx2.exe
+          path: dist
+
+      - name: Publish rolling latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          chmod +x dist/fairySF_egtb_linux_x86-64-v3
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
+            TAG="latest"
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --notes "Prebuilt Linux (x86-64-v3) and Windows (AVX2) binaries from commit ${GITHUB_SHA}."
+          else
+            gh release create "$TAG" dist/* \
+              --title "Fairy-Stockfish Atomic .atbd ($TAG)" \
+              --notes "Prebuilt Linux (x86-64-v3) and Windows (AVX2) binaries from commit ${GITHUB_SHA}."
+          fi

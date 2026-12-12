@@ -1,12 +1,14 @@
 cmake_minimum_required (VERSION 3.13.0)
 
-if (WIN32)
-	set(ARCH_FLAGS "AVX2") # BMI2 AVX2 AVX512
-else()
-	set(ARCH_FLAGS "native")
+if (NOT DEFINED ARCH_FLAGS)
+	if (WIN32)
+		set(ARCH_FLAGS "AVX2") # BMI2 AVX2 AVX512
+	else()
+		set(ARCH_FLAGS "native")
+	endif()
 endif()
 
-set(IS_SOLVER ON)
+set(IS_SOLVER OFF)
 
 add_subdirectory(src/egtb/dictzip)
 
@@ -59,6 +61,8 @@ set(APP_SRC
 )
 
 set(EGTB_SRC 
+	src/egtb/atomic_atbd.cpp
+	src/egtb/atomic_atbd.h
 	src/egtb/elements.cpp
 	src/egtb/elements.h
 	src/egtb/tb_reader.cpp
@@ -74,6 +78,10 @@ add_executable(${PROJECT_NAME}
 )
 
 target_compile_definitions(${PROJECT_NAME}
+	PRIVATE USE_AVX2
+	PRIVATE USE_SSE41
+	PRIVATE USE_SSSE3
+	PRIVATE USE_SSE2
 	PRIVATE USE_POPCNT
 	PRIVATE USE_PEXT
 	PRIVATE USE_FAIRY_SF
