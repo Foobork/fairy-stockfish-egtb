@@ -33,7 +33,7 @@ else()
 	endif()
 endif()
 
-set(IS_SOLVER ON)
+set(IS_SOLVER OFF)
 
 set(EGTB_VARIANT "ANTI" CACHE STRING "Variant: ANTI or ATOMIC")
 set_property(CACHE EGTB_VARIANT PROPERTY STRINGS ANTI ATOMIC)

@@ -27,7 +27,10 @@ jobs:
         run: |
           BIN=$(find build -maxdepth 2 -type f -executable -name 'fairySF*' | head -n 1)
           echo "Testing binary: $BIN"
-          printf "uci\nsetoption name UCI_Variant value atomic\nisready\nposition startpos\ngo depth 8\nquit\n" | "$BIN" | tail -n 20
+          OUT=$(printf "uci\nsetoption name UCI_Variant value atomic\nisready\nposition startpos\ngo depth 8\nquit\n" | "$BIN")
+          echo "$OUT" | tail -n 20
+          echo "$OUT" | grep -q "^uciok"
+          echo "$OUT" | grep -q "^bestmove "
           cp "$BIN" fairySF_egtb_linux_x86-64-v3
           chmod +x fairySF_egtb_linux_x86-64-v3
 
@@ -54,7 +57,10 @@ jobs:
         run: |
           $bin = (Get-ChildItem -Path build -Recurse -Filter "fairySF*.exe" | Select-Object -First 1).FullName
           Write-Host "Testing binary: $bin"
-          "uci`nsetoption name UCI_Variant value atomic`nisready`nposition startpos`ngo depth 8`nquit`n" | & $bin | Select-Object -Last 20
+          $out = ("uci`nsetoption name UCI_Variant value atomic`nisready`nposition startpos`ngo depth 8`nquit`n" | & $bin) -join "`n"
+          $out -split "`n" | Select-Object -Last 20
+          if ($out -notmatch "(?m)^uciok\b") { throw "Missing uciok" }
+          if ($out -notmatch "(?m)^bestmove ") { throw "Missing bestmove" }
           Copy-Item $bin .\fairySF_egtb_avx2.exe
 
       - name: Upload Windows artifact
